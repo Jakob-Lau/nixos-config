@@ -15,7 +15,10 @@ let
     ${group} = map (e: {
       ${e.name} = {
         inherit (e) href description;
-      } // lib.optionalAttrs (e.icon != null) { inherit (e) icon; };
+      }
+      // lib.optionalAttrs (e.href != null) { inherit (e) href; };
+      // lib.optionalAttrs (e.icon != null) { inherit (e) icon; };
+      // lib.optionalAttrs (e.widget != null) { inherit (e) widget; };
     }) entries;
   }) groupedServices;
 in
@@ -50,9 +53,15 @@ in
             description = "Display name of the tile.";
           };
           href = mkOption {
-            type = types.str;
+            type = types.nullOr types.str;
+            default = null;
             example = "https:/paperless.example.com";
             description = "Link target of the tile.";
+          };
+          widget = mkOption {
+            type = types.nullOr types.attrs;
+            default = null;
+            description = "Optional homepage widget definition for this tile.";
           };
           description = mkOption {
             type = types.str;
