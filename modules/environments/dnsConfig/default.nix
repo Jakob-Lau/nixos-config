@@ -101,7 +101,7 @@ in
           plugins = [
             "github.com/caddy-dns/inwx@v0.4.1"
           ];
-          hash = lib.fakeHash;
+          hash = "sha256-IhJSWRxfdRLNFPkSdr/GmeYU3B/jUyKLCIU5jwSmNzk=";
         };
 
         # register certificate and enable tls on domain
