@@ -6,23 +6,80 @@
 }:
 let
   cfg = config.my.profiles.homepage;
-  dashboardPort = 8082;
-  dashboardHost = "dashboard";
   domain = config.my.profiles.dnsConfig.domain;
+
+  # Group entries by group name and convert them to the homepage-dashboard format
+  groupedServices = lib.groupBy (s: s.group) cfg.services;
+
+  renderedServices = lib.mapAttrsToList (group: entries: {
+    ${group} = map (e: {
+      ${e.name} = {
+        inherit (e) href description;
+      } // lib.optionalAttrs (e.icon != null) { inherit (e) icon; };
+    }) entries;
+  }) groupedServices;
 in
 {
   options.my.profiles.homepage = with lib; {
     enable = mkEnableOption "Homepage Dashboard";
+
+    port = mkOption {
+      type = types.port;
+      default = 8082;
+      example = 8082;
+      description = "Internal port for webui";
+    }
+
+    dnsEntry = mkOption {
+      type = types.str;
+      default = "dashboard";
+      description = "Name to host service on.";
+    };
+
+    services = mkOption {
+      type = types.listOf (types.submodule {
+        options = {
+          group = mkOption {
+            type = types.str;
+            example = "Documents";
+            description = "Group under which the tile is displayed";
+          };
+          name = mkOption {
+            type = types.str;
+            example = "Paperless";
+            description = "Display name of the tile.";
+          };
+          href = mkOption {
+            type = tpyes.str;
+            example = "https:/paperless.example.com";
+            description = "Link target of the tile.";
+          };
+          description = mkOption {
+            type = types.str;
+            default = "";
+            description = "Short description.";
+          };
+          icon = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "paperless-ngx.png";
+            description = "Icon (file name from the dashboard-icons, or an si-*/mdi-* name).";
+          }
+        };
+      });
+      default = [ ];
+      description = "Tiles registered by the individual services.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     services.homepage-dashboard = {
       enable = true;
-      listenPort = dashboardPort;
+      listenPort = cfg.port;
       allowedHosts = lib.concatStringsSep "," [
-        "${dashboardHost}.${domain}"
-        "localhost:${toString dashboardPort}"
-        "127.0.0.1:${toString dashboardPort}"
+        "${cfg.dnsEntry}.${domain}"
+        "localhost:${toString cfg.port}"
+        "127.0.0.1:${toString cfg.port}"
       ];
 
       settings = {
@@ -33,21 +90,7 @@ in
         color = "slate";
       };
 
-      # TODO services should define their services itself, not hardcoded in the dashboard
-      # Services (tiles)
-      services = [
-        {
-          "Documents" = [
-            {
-              "Paperless" = {
-                icon = "paperless-ngx.png";
-                href = "http://paperless.home";
-                description = "Document management";
-              };
-            }
-          ];
-        }
-      ];
+      services = renderedServices;
 
       # Widgets
       widgets = [
@@ -78,7 +121,7 @@ in
 
     # add dns entry to dnsmasq
     my.profiles.dnsConfig.entries = [
-      { name = dashboardHost; port = dashboardPort; }
+      { name = cfg.dnsEntry; port = cfg.port; }
     ];
   };
 }

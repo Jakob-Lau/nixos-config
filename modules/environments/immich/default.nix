@@ -1,6 +1,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.my.profiles.immich;
+  domain = config.my.profiles.dnsConfig.domain;
 in
 {
   options.my.profiles.immich = with lib; {
@@ -27,12 +28,25 @@ in
       host = "127.0.0.1";
       port = cfg.port;
     };
+
     networking.firewall.allowedTCPPorts = [ cfg.port ];
+
     # add dns entry to dnsmasq
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       {
         name = cfg.dnsEntry;
         port = cfg.port;
+      }
+    ];
+
+    # homepage settings
+    my.profiles.homepage.services = lib.mkIf (cfg.dnsEntry != null) [
+      {
+        group = "Media";
+        name = "Immich";
+        description = "Photo and video backup";
+        icon = "immich.png";
+        href = "https://${cfg.dnsEntry}.${domain}";
       }
     ];
 
