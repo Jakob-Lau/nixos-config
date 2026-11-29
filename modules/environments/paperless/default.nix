@@ -1,6 +1,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.my.profiles.paperless;
+  domain = config.my.profiles.dnsConfig.domain;
 in
 {
   options.my.profiles.paperless = with lib; {
@@ -44,10 +45,24 @@ in
     };
 
     networking.firewall.allowedTCPPorts = [ cfg.port ];
+
     # add dns entry to dnsmasq
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       { name = cfg.dnsEntry; port = cfg.port; }
     ];
+
+    # homepage settings
+    my.profiles.homepage.services = lib.mkIf (cfg.dnsEntry != null) [
+      {
+        group = "Documents";
+        name = "Paperless";
+        description = "Document management";
+        icon = "paperless-ngx.png";
+        href = "https://${cfg.dnsEntry}.${domain}";
+      }
+    ];
+
+
     # backup description
     my.profiles.backup.jobs.paperless = {
       script = ''
