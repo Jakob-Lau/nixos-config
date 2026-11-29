@@ -41,7 +41,7 @@ in
       script = ''
         echo "Backing up Immich (media + Immich's own DB dumps)..."
 
-        ${pkgs.rscync}/bin/rsync -a --delete \
+        ${pkgs.rsync}/bin/rsync -a --delete \
           --include='thumbs/.immich' \
           --include='encoded-video/.immich' \
           --exclude='thumbs/*' \
