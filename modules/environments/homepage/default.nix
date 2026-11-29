@@ -8,6 +8,7 @@ let
   cfg = config.my.profiles.homepage;
   dashboardPort = 8082;
   dashboardHost = "dashboard";
+  domain = config.my.profiles.dnsConfig.domain;
 in
 {
   options.my.profiles.homepage = with lib; {
@@ -18,7 +19,11 @@ in
     services.homepage-dashboard = {
       enable = true;
       listenPort = dashboardPort;
-      allowedHosts = "${dashboardHost}.home,localhost:${toString dashboardPort},127.0.0.1:${toString dashboardPort}";
+      allowedHosts = lib.concatStringsSep "," [
+        "${dashboardHost}.${domain}"
+        "localhost:${toString dashboardPort}"
+        "127.0.0.1:${toString dashboardPort}"
+      ];
 
       settings = {
         # title = dashboardHost;
