@@ -35,7 +35,7 @@ in
       default = null;
       example = "dashboard";
       description = "Subdomain to redirect to when accessing domain. If null, no redirection is setup.";
-    }
+    };
 
     entries = mkOption {
       type = types.listOf (types.submodule {
