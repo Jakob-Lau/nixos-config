@@ -19,16 +19,18 @@ in
     services.home-assistant = {
       enable = true;
       openFirewall = true;
+      
+      extraComponents = [
+        "shelly"
+        "vodafone_station"
+      ];
+      
       config = {
-	homeassistant = {
-	  name = "Hemmingen";
-	  unit_system = "metric";
-	  time_zone = "Europe/Berlin";
-	};
-	http = {
-	  use_x_forwarded_for = true;
- 	  trusted_proxies = [ "127.0.0.1" "::1" ];
-	};
+	      default_config = {};
+        http = {
+          use_x_forwarded_for = true;
+          trusted_proxies = [ "127.0.0.1" "::1" ];
+        };
       };
     };
 

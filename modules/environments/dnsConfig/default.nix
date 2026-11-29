@@ -1,8 +1,18 @@
 # dns server
-{ config, lib, ... }:
-let 
+{ config, lib, pkgs, ... }:
+let
   cfg = config.my.profiles.dnsConfig;
-in 
+
+  inwxTls = ''
+    tls {
+      dns inwx {
+        username {$INWX_USERNAME}
+        password {$INWX_PASSWORD}
+        shared_secret {$INWX_SHARED_SECRET}
+      }
+    }
+  '';
+in
 {
   options.my.profiles.dnsConfig = with lib; {
     enable = mkEnableOption "Local Network DNS Server + Reverse Proxy";
@@ -12,6 +22,12 @@ in
       default = null;
       example = "192.168.0.50";
       description = "The IP Address to route resolve hostnames to.";
+    };
+
+    domain = mkOption {
+      type = types.str;
+      example = "example.com";
+      description = "the domain the services should be hosted on.";
     };
 
     entries = mkOption {
@@ -27,6 +43,12 @@ in
             type = types.port;
             example = 8080;
             description = "Target port for the service";
+          };
+
+          extraConfig = mkOption {
+            type = lib.types.lines;
+            description = "Extra proxy settings for this service";
+            default = "";
           };
         };
       });
@@ -66,24 +88,36 @@ in
           # Listen on interfaces (local and tailsacle) for DNS requests
           bind-interfaces = false;
 
-          address = builtins.map (entry: "/${entry.name}.home/${cfg.ipAddress}") cfg.entries;
+          address = builtins.map (entry: "/${entry.name}.${cfg.domain}/${cfg.ipAddress}") cfg.entries;
 
           # Increase cache size to solve "We detected weir network activity from you address" warning
           cache-size = 2000;
         };
       };
-      services.nginx = {
+      services.caddy = {
         enable = true;
-        recommendedProxySettings = true;
+
+        package = pkgs.caddy.withPlugins {
+          plugins = [
+            "github.com/caddy-dns/inwx@v0.4.1"
+          ];
+          hash = "sha256-Hv7nrN9voG2qRqjL/2ZN3v31PfIwWOlC0Ut6+xuPdGQ=";
+        };
+
+        # register certificate and enable tls on domain
+        environmentFile = "/etc/caddy/secrets.env";
 
         virtualHosts = builtins.listToAttrs (
           builtins.map (entry: {
-            name = "${entry.name}.home";
+            name = "${entry.name}.${cfg.domain}";
             value = {
-              locations."/" = {
-                proxyPass = "http://127.0.0.1:${builtins.toString entry.port}";
-                proxyWebsockets = true;
-              };
+              extraConfig = ''
+                ${inwxTls}
+
+                reverse_proxy 127.0.0.1:${builtins.toString entry.port} {
+                  ${entry.extraConfig}
+                }
+              '';
             };
           }) cfg.entries
         );

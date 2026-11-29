@@ -1,5 +1,5 @@
-{ config, lib, ... }:
-let 
+{ config, lib, pkgs, ... }:
+let
   cfg = config.my.profiles.paperless;
 in
 {
@@ -33,14 +33,48 @@ in
   config = lib.mkIf cfg.enable {
     services.paperless = {
       enable = true;
-      address = "0.0.0.0";
+      address = "127.0.0.1";
       port = cfg.port;
-      settings = cfg.settings;
+      settings = lib.mkMerge [
+        cfg.settings
+        (lib.mkIf (cfg.dnsEntry != null && config.my.profiles.dnsConfig.enable) {
+          PAPERLESS_URL = lib.mkDefault "https://${cfg.dnsEntry}.${config.my.profiles.dnsConfig.domain}";
+        })
+      ];
     };
+
     networking.firewall.allowedTCPPorts = [ cfg.port ];
     # add dns entry to dnsmasq
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       { name = cfg.dnsEntry; port = cfg.port; }
     ];
+    # backup description
+    my.profiles.backup.jobs.paperless = {
+      script = ''
+        echo "Stopping Paperless services..."
+
+        ${pkgs.systemd}/bin/systemctl stop \
+            paperless-consumer.service \
+            paperless-scheduler.service \
+            paperless-task-queue.service \
+            paperless-web.service
+
+        echo "Backing up Paperless..."
+
+        ${pkgs.rsync}/bin/rsync -a \
+            ${config.services.paperless.dataDir}/ \
+            "$BACKUP_DIR/"
+
+      '';
+      cleanup = ''
+        echo "Starting Paperless services..."
+
+        ${pkgs.systemd}/bin/systemctl start \
+            paperless-consumer.service \
+            paperless-scheduler.service \
+            paperless-task-queue.service \
+            paperless-web.service
+      '';
+    };
   };
 }
