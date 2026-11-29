@@ -50,7 +50,7 @@ in
             description = "Display name of the tile.";
           };
           href = mkOption {
-            type = tpyes.str;
+            type = types.str;
             example = "https:/paperless.example.com";
             description = "Link target of the tile.";
           };
