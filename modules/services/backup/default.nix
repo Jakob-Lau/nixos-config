@@ -129,7 +129,7 @@ in
             echo "Writing backup status..."
             now=$(${pkgs.coreutils}/bin/date -Iseconds)
 
-            if [ "$exit_code" -eq 0]; then
+            if [ "$exit_code" -eq 0 ]; then
               state="${statusSuccessStr}"
               last_success="$now"
             else
