@@ -30,6 +30,13 @@ in
       description = "the domain the services should be hosted on.";
     };
 
+    rootRedirect = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "dashboard";
+      description = "Subdomain to redirect to when accessing domain. If null, no redirection is setup.";
+    };
+
     entries = mkOption {
       type = types.listOf (types.submodule {
         options = {
@@ -73,6 +80,16 @@ in
           assertion = !cfg.enable || cfg.entries != [];
           message = "dnsConfig: entries must contain at least one hostname when enabled = true";
         }
+
+        {
+          assertion =
+            !cfg.enable
+            || cfg.rootRedirect == null
+            || builtins.any (entry: entry.name == cfg.rootRedirect) cfg.entries;
+          message = "dnsConfig: rootRedirect '${toString cfg.rootRedirect}' was not found in existing entries (existing: ${
+            lib.concatStringSep ", " (map (e: e.name) cfg.entries)
+          }).";
+        }
       ];
     }
 
@@ -89,6 +106,8 @@ in
           bind-interfaces = false;
 
           address = builtins.map (entry: "/${entry.name}.${cfg.domain}/${cfg.ipAddress}") cfg.entries;
+
+          host-record = lib.optional (cfg.rootRedirect != null) "${cfg.domain},${cfg.ipAddress}";
 
           # Increase cache size to solve "We detected weir network activity from you address" warning
           cache-size = 2000;
@@ -107,20 +126,28 @@ in
         # register certificate and enable tls on domain
         environmentFile = "/etc/caddy/secrets.env";
 
-        virtualHosts = builtins.listToAttrs (
-          builtins.map (entry: {
-            name = "${entry.name}.${cfg.domain}";
-            value = {
-              extraConfig = ''
-                ${inwxTls}
+        virtualHosts =
+          (builtins.listToAttrs (
+            builtins.map (entry: {
+              name = "${entry.name}.${cfg.domain}";
+              value = {
+                extraConfig = ''
+                  ${inwxTls}
 
-                reverse_proxy 127.0.0.1:${builtins.toString entry.port} {
-                  ${entry.extraConfig}
-                }
-              '';
-            };
-          }) cfg.entries
-        );
+                  reverse_proxy 127.0.0.1:${builtins.toString entry.port} {
+                    ${entry.extraConfig}
+                  }
+                '';
+              };
+            }) cfg.entries
+          ))
+          // lib.optionalAttrs (cfg.rootRedirect != null) {
+            "${cfg.domain}".extraConfig = ''
+              ${inwxTls}
+
+              redir https://${cfg.rootRedirect}.${cfg.domain}{uri} permanent
+            '';
+          };
       };
 
       # set webserver network ports to open (53 required for DNS server)

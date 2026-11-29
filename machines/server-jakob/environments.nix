@@ -16,6 +16,7 @@ in
       enable = true;
       ipAddress = "192.168.0.96";
       domain = "jakobsclou.de";
+      rootRedirect = "dashboard";
     };
 
     homepage.enable = true;
