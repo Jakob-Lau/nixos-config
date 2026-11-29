@@ -16,8 +16,8 @@ let
       ${e.name} = {
         inherit (e) href description;
       }
-      // lib.optionalAttrs (e.href != null) { inherit (e) href; };
-      // lib.optionalAttrs (e.icon != null) { inherit (e) icon; };
+      // lib.optionalAttrs (e.href != null) { inherit (e) href; }
+      // lib.optionalAttrs (e.icon != null) { inherit (e) icon; }
       // lib.optionalAttrs (e.widget != null) { inherit (e) widget; };
     }) entries;
   }) groupedServices;
