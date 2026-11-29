@@ -28,7 +28,7 @@ in
       default = 8082;
       example = 8082;
       description = "Internal port for webui";
-    }
+    };
 
     dnsEntry = mkOption {
       type = types.str;
