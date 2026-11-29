@@ -2,7 +2,7 @@
 let
   cfg = config.my.profiles.backup;
 
-  statusReportingEnabled = cfg.enable && (cfg.statusPort != null)
+  statusReportingEnabled = cfg.enable && (cfg.statusPort != null);
 
   statusDirName = "server-backup";
   statusDir = "/var/lib/${statusDirName}";
