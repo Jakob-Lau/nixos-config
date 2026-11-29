@@ -35,5 +35,20 @@ in
         port = cfg.port;
       }
     ];
+
+    # backup description
+    my.profiles.backup.jobs.immich = {
+      script = ''
+        echo "Backing up Immich (media + Immich's own DB dumps)..."
+
+        ${pkgs.rscync}/bin/rsync -a --delete \
+          --include='thumbs/.immich' \
+          --include='encoded-video/.immich' \
+          --exclude='thumbs/*' \
+          --exclude='encoded-video/*' \
+          ${config.services.immich.mediaLocation}/ \
+          "$BACKUP_DIR/"
+      '';
+    };
   };
 }
