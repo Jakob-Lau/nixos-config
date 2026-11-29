@@ -64,7 +64,7 @@ in
             default = null;
             example = "paperless-ngx.png";
             description = "Icon (file name from the dashboard-icons, or an si-*/mdi-* name).";
-          }
+          };
         };
       });
       default = [ ];
