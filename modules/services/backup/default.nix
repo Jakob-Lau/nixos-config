@@ -2,6 +2,16 @@
 let
   cfg = config.my.profiles.backup;
 
+  statusReportingEnabled = cfg.enable && (cfg.statusPort != null);
+
+  statusDirName = "server-backup";
+  statusDir = "/var/lib/${statusDirName}";
+  statusFileName = "status.json";
+  statusFile = "${statusDir}/${statusFileName}";
+
+  statusSuccessStr = "success";
+  statusFailedStr = "failed";
+
   # type definition of a job
   jobType = lib.types.submodule {
     options = {
@@ -72,6 +82,13 @@ in
       default = {};
       description = "Backup jobs registered by services.";
     };
+
+    statusPort = lib.mkOption {
+      type = lib.types.nullOr lib.types.port;
+      default = null;
+      example = 8090;
+      description = "Local port that serves the backup status JSON. If null, status json is not persisted nor served.";
+    };
   };
 
   config = {
@@ -87,6 +104,8 @@ in
 
       serviceConfig = {
         Type = "oneshot";
+        StateDirectory = statusDirName;
+        StateDirectoryMode = "0755"; # caddy must be able to read
 
         ExecStart = pkgs.writeShellScript "server-backup" ''
           set -euo pipefail
@@ -106,6 +125,24 @@ in
               echo "ERROR: failed to unmount backup drive"
               exit_code=1
             fi
+
+            echo "Writing backup status..."
+            now=$(${pkgs.coreutils}/bin/date -Iseconds)
+
+            if [ "$exit_code" -eq 0]; then
+              state="${statusSuccessStr}"
+              last_success="$now"
+            else
+              state="${statusFailedStr}"
+              # keep last successful timestamp
+              last_success=$(${pkgs.jq}/bin/jq -r '.lastSuccess // ""' "${statusFile}" 2>/dev/null || true)
+            fi
+
+            # write
+            ${pkgs.jq}/bin/jq -n \
+              --arg state "$state" --arg run "$now" --arg ok "$last_success" \
+              '{status: $state, lastRun: $run, lastSuccess: $ok}' > "${statusFile}.tmp"
+            mv "${statusFile}.tmp" "${statusFile}"
 
             exit "$exit_code"
           }
@@ -147,5 +184,44 @@ in
         Persistent = true;
       };
     };
+
+    services.caddy.virtualHosts = lib.mkIf statusReportingEnabled {
+      "http://127.0.0.1:${toString cfg.statusPort}" = {
+        extraConfig = ''
+          root * ${statusDir}
+          file_server
+        '';
+      };
+    };
+
+    my.profiles.homepage.services = lib.mkIf statusReportingEnabled [
+      {
+        group = "System";
+        name = "Backup";
+        description = "Weekly server backup";
+        icon = "mdi-backup-restore";
+        widget = {
+          type = "customapi";
+          url = "http://127.0.0.1:${toString cfg.statusPort}/${statusFileName}";
+          refreshInterval = 60000;
+          mappings = [
+            {
+              field = "status";
+              label = "Status";
+              format = "text";
+              remap = [
+                { value = "${statusSuccessStr}"; to = "OK"; }
+                { value = "${statusFailedStr}"; to = "Failed"; }
+              ];
+            }
+            {
+              field = "lastSuccess";
+              label = "Last success";
+              format = "relativeDate";
+            }
+          ];
+        };
+      }
+    ];
   };
 }
