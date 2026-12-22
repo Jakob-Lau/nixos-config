@@ -41,7 +41,7 @@ in
       # name -> device ID (Syncthing: Actions > Show ID)
       devices = {
         # desktop-pc = "XXXXXXX-...";
-        # phone = "XXXXXXX-...";
+        phone = "WR644OD-YGGAGGA-M3CH7ML-UWSUX4I-KSYE3JP-BNAT7CS-ZYHFKTD-YSLCSQB";
       };
     };
 
