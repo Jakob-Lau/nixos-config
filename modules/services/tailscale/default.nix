@@ -37,7 +37,8 @@ in
       authKeyFile = lib.mkIf (cfg.authKeyFilePath != null) cfg.authKeyFilePath;
 
       useRoutingFeatures = lib.mkIf (cfg.subnetRouter != null) "server";
-      extraUpFlags = lib.optionals (cfg.subnetRouter != null) [
+      # extraUpFlags would only be applied when an authKeyFile is set
+      extraSetFlags = lib.optionals (cfg.subnetRouter != null) [
         "--advertise-routes=${cfg.subnetRouter}"
       ];
       

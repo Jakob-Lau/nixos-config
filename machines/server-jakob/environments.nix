@@ -33,6 +33,18 @@ in
       port = 2283;
     };
 
+    syncthing = {
+      enable = true;
+      dnsEntry = "syncthing";
+      guiUser = "jakob";
+      guiPasswordFile = "/etc/syncthing/gui-password";
+      # name -> device ID (Syncthing: Actions > Show ID)
+      devices = {
+        # desktop-pc = "XXXXXXX-...";
+        phone = "WR644OD-YGGAGGA-M3CH7ML-UWSUX4I-KSYE3JP-BNAT7CS-ZYHFKTD-YSLCSQB";
+      };
+    };
+
     tailscale = {
       enable = true;
       subnetRouter = "192.168.0.0/24";
