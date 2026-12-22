@@ -35,6 +35,9 @@ in
 
     syncthing = {
       enable = true;
+      dnsEntry = "syncthing";
+      guiUser = "jakob";
+      guiPasswordFile = "/etc/syncthing/gui-password";
       # name -> device ID (Syncthing: Actions > Show ID)
       devices = {
         # desktop-pc = "XXXXXXX-...";
