@@ -40,8 +40,8 @@ in
       guiPasswordFile = "/etc/syncthing/gui-password";
       # name -> device ID (Syncthing: Actions > Show ID)
       devices = {
-        # desktop-pc = "XXXXXXX-...";
         phone = "WR644OD-YGGAGGA-M3CH7ML-UWSUX4I-KSYE3JP-BNAT7CS-ZYHFKTD-YSLCSQB";
+        iPad = "WQAO5ST-P7A4YT3-B4IJEEY-SRZJNNP-4WSAROO-PM35DK4-MBGUFVR-QE4B3AM";
       };
     };
 
