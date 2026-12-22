@@ -33,6 +33,15 @@ in
       port = 2283;
     };
 
+    syncthing = {
+      enable = true;
+      # name -> device ID (Syncthing: Actions > Show ID)
+      devices = {
+        # desktop-pc = "XXXXXXX-...";
+        # phone = "XXXXXXX-...";
+      };
+    };
+
     tailscale = {
       enable = true;
       subnetRouter = "192.168.0.0/24";
