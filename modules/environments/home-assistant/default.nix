@@ -5,6 +5,8 @@ let
 
   # Home Assistant's default. Can only be changed in its web UI, not from here.
   port = 8123;
+
+  configDir = config.services.home-assistant.configDir;
 in
 {
   options.my.profiles.home-assistant = with lib; {
@@ -36,8 +38,21 @@ in
 
       config = {
         default_config = { };
+
+        # Created in the web UI, which only saves them to these files
+        automation = "!include automations.yaml";
+        script = "!include scripts.yaml";
+        scene = "!include scenes.yaml";
       };
     };
+
+    # Home Assistant doesn't start properly if an included file is missing.
+    # Existing files are left untouched.
+    systemd.tmpfiles.rules = [
+      "f ${configDir}/automations.yaml 0644 hass hass - []"
+      "f ${configDir}/scripts.yaml 0644 hass hass -"
+      "f ${configDir}/scenes.yaml 0644 hass hass -"
+    ];
 
     networking.firewall.allowedUDPPorts = [
       5353 # mDNS, to discover devices in the local network
@@ -77,7 +92,7 @@ in
         echo "Backing up Home Assistant..."
 
         ${pkgs.rsync}/bin/rsync -a --delete \
-          ${config.services.home-assistant.configDir}/ \
+          ${configDir}/ \
           "$BACKUP_DIR/"
 
         # Don't wait for the remaining backup jobs
