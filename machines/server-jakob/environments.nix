@@ -22,10 +22,10 @@ in
 
     homepage.enable = true;
 
-    #home-assistant = {
-    #  enable = true;
-    #  dnsEntry = "automation";
-    #};
+    home-assistant = {
+      enable = true;
+      dnsEntry = "automation";
+    };
 
     immich = {
       enable = true;

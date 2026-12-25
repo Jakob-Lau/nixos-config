@@ -1,12 +1,15 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.my.profiles.home-assistant;
-  # hostName = config.networking.hostName;
+  domain = config.my.profiles.dnsConfig.domain;
+
+  # Home Assistant's default. Can only be changed in its web UI, not from here.
+  port = 8123;
 in
 {
   options.my.profiles.home-assistant = with lib; {
     enable = mkEnableOption "Home Assistant";
-    
+
     dnsEntry = mkOption {
       type = types.nullOr types.str;
       default = null;
@@ -18,38 +21,72 @@ in
   config = lib.mkIf cfg.enable {
     services.home-assistant = {
       enable = true;
-      openFirewall = true;
-      
+
+      # Only makes the integrations available, devices are added in the web UI
       extraComponents = [
+        # set up during onboarding
+        "google_translate"
+        "met"
+        "radio_browser"
+        "shopping_list"
+
         "shelly"
         "vodafone_station"
       ];
-      
+
       config = {
-	      default_config = {};
-        http = {
-          use_x_forwarded_for = true;
-          trusted_proxies = [ "127.0.0.1" "::1" ];
-        };
+        default_config = { };
       };
     };
 
-    # add dns entry to dnsmasq
-    my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
-      { name = cfg.dnsEntry; port = 8123; }
+    networking.firewall.allowedUDPPorts = [
+      5353 # mDNS, to discover devices in the local network
+      5683 # CoIoT, status updates of Shelly devices of generation 1
     ];
 
+    # add dns entry to dnsmasq
+    my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
+      {
+        name = cfg.dnsEntry;
+        inherit port;
+        # Home Assistant rejects proxied requests unless the proxy is trusted, which
+        # can't be configured declaratively anymore. Without this header it treats them
+        # as direct requests, so all clients show up as 127.0.0.1.
+        extraConfig = "header_up -X-Forwarded-For";
+      }
+    ];
 
-    /* Homepage is currently not relevant
-    my.homepage.services = [
+    # homepage settings
+    my.profiles.homepage.services = lib.mkIf (cfg.dnsEntry != null) [
       {
         group = "Home";
         name = "Home Assistant";
         description = "Home automation";
-        href = "http://${hostName}:8123";
-        icon = "si-homeassistant";
+        icon = "home-assistant.png";
+        href = "https://${cfg.dnsEntry}.${domain}";
       }
     ];
-    */
+
+    # backup description
+    my.profiles.backup.jobs.home-assistant = {
+      # Stopped while copying, so that the database is consistent
+      script = ''
+        echo "Stopping Home Assistant..."
+        ${pkgs.systemd}/bin/systemctl stop home-assistant.service
+
+        echo "Backing up Home Assistant..."
+
+        ${pkgs.rsync}/bin/rsync -a --delete \
+          ${config.services.home-assistant.configDir}/ \
+          "$BACKUP_DIR/"
+
+        # Don't wait for the remaining backup jobs
+        ${pkgs.systemd}/bin/systemctl start home-assistant.service
+      '';
+      # In case the script failed before starting it again
+      cleanup = ''
+        ${pkgs.systemd}/bin/systemctl start home-assistant.service
+      '';
+    };
   };
 }
