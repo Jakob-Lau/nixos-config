@@ -38,7 +38,7 @@ in
 
       # Integrations that are not part of Home Assistant itself
       customComponents = [
-        (pkgs.callPackage ./dreame-vacuum.nix { }) # MOVA vacuum cleaner
+        pkgs.dreame-vacuum # MOVA vacuum cleaner
       ];
 
       config = {

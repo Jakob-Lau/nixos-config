@@ -4,6 +4,7 @@
   buildHomeAssistantComponent,
   fetchFromGitHub,
   home-assistant,
+  mini-racer,
 }:
 let
   inherit (home-assistant) python3Packages;
@@ -22,7 +23,7 @@ buildHomeAssistantComponent rec {
 
   # python requirements, as specified in manifest.json
   dependencies = [
-    (python3Packages.callPackage ./mini-racer.nix { })
+    mini-racer
     python3Packages.numpy
     python3Packages.paho-mqtt
     python3Packages.pycryptodome
