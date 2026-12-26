@@ -49,6 +49,10 @@ in
         script = "!include scripts.yaml";
         scene = "!include scenes.yaml";
       };
+
+      blueprints.automation = [
+        ./blueprints/ask_to_clean.yaml
+      ];
     };
 
     # Home Assistant doesn't start properly if an included file is missing.
