@@ -53,7 +53,6 @@ in
       blueprints.automation = [
         ./blueprints/ask_to_clean.yaml
       ];
-      config."automation ui" = "!include automations.yaml";
     };
 
     # Home Assistant doesn't start properly if an included file is missing.
