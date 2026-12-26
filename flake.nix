@@ -26,6 +26,12 @@
         # make pkgs available to all `perSystem` functions
         _module.args.pkgs = import inputs.nixpkgs {
           inherit system;
+          overlays = [ (import ./pkgs) ];
+        };
+
+        # custom packages, to build and update them individually
+        packages = {
+          inherit (pkgs) dreame-vacuum mini-racer;
         };
       };
     };
