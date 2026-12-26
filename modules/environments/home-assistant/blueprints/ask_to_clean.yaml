@@ -20,6 +20,56 @@ blueprint:
       selector:
         area:
           multiple: true
+    cleaning_mode:
+      name: Cleaning mode
+      description: >
+        Applies to all rooms without their own mode below. "Keep current
+        setting" uses whatever is set on the robot.
+      default: unchanged
+      selector:
+        select:
+          options:
+            - { value: unchanged, label: Keep current setting }
+            - { value: sweeping, label: Vacuum only }
+            - { value: mopping, label: Mop only }
+            - { value: sweeping_and_mopping, label: Vacuum and mop together }
+            - { value: mopping_after_sweeping, label: "Vacuum first, then mop" }
+    rooms_sweeping:
+      name: "Exceptions: vacuum only"
+      description: >
+        Select the "Cleaning mode" entity of each room. Leave empty if no room
+        needs its own mode.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: dreame_vacuum
+              domain: select
+    rooms_mopping:
+      name: "Exceptions: mop only"
+      description: >
+        Select the "Cleaning mode" entity of each room. Leave empty if no room
+        needs its own mode.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: dreame_vacuum
+              domain: select
+    rooms_sweeping_and_mopping:
+      name: "Exceptions: vacuum and mop"
+      description: >
+        Select the "Cleaning mode" entity of each room. Leave empty if no room
+        needs its own mode.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: dreame_vacuum
+              domain: select
     start_time:
       name: Time
       default: "10:00:00"
@@ -92,14 +142,17 @@ actions:
       rooms: !input rooms
       phones: !input phones
       clean_when_away: !input clean_when_away
+      max_questions: !input max_questions
       room_names: "{{ rooms | map('area_name') | join(', ') }}"
       tag: "cleaning_{{ context.id }}"
+      # Overwritten in the loop below
+      decision: skip
       act_start: "START_{{ context.id }}"
       act_delay: "DELAY_{{ context.id }}"
       act_dismiss: "DISMISS_{{ context.id }}"
 
+  # Ask until there is a decision: start, skip, or delay (asks again)
   - repeat:
-      count: !input max_questions
       sequence:
         - variables:
             phones_home: >
@@ -114,74 +167,173 @@ actions:
 
         - if: "{{ phones_home | count == 0 }}"
           then:
-            - if: "{{ clean_when_away }}"
+            - variables:
+                decision: "{{ 'start' if clean_when_away else 'skip' }}"
+          else:
+            - repeat:
+                for_each: "{{ phones_home }}"
+                sequence:
+                  - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                    continue_on_error: true
+                    data:
+                      title: Cleaning
+                      message: "Should {{ room_names }} be cleaned now?"
+                      data:
+                        tag: "{{ tag }}"
+                        actions:
+                          - action: "{{ act_start }}"
+                            title: Start
+                          - action: "{{ act_delay }}"
+                            title: Delay
+                          - action: "{{ act_dismiss }}"
+                            title: Dismiss
+
+            - wait_for_trigger:
+                - trigger: event
+                  event_type: mobile_app_notification_action
+                  event_data:
+                    action: "{{ act_start }}"
+                - trigger: event
+                  event_type: mobile_app_notification_action
+                  event_data:
+                    action: "{{ act_delay }}"
+                - trigger: event
+                  event_type: mobile_app_notification_action
+                  event_data:
+                    action: "{{ act_dismiss }}"
+              timeout: !input answer_timeout
+              continue_on_timeout: true
+
+            - variables:
+                answer: "{{ wait.trigger.event.data.action if wait.trigger else 'none' }}"
+                decision: >
+                  {{ {act_start: 'start', act_delay: 'delay'}.get(answer, 'skip') }}
+
+            # The first answer counts: remove the question from all phones
+            - repeat:
+                for_each: "{{ phones_home }}"
+                sequence:
+                  - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                    continue_on_error: true
+                    data:
+                      message: clear_notification
+                      data:
+                        tag: "{{ tag }}"
+
+        - if: "{{ decision == 'delay' and repeat.index < max_questions }}"
+          then:
+            - delay: !input delay_time
+      until: "{{ decision != 'delay' or repeat.index >= max_questions }}"
+
+  - if: "{{ decision != 'start' }}"
+    then:
+      - stop: Not cleaning
+
+  # Find the robot's mode entities and decide which mode each of them needs.
+  # The robot either uses one mode for everything or one mode per room.
+  - variables:
+      vacuum: !input vacuum
+      cleaning_mode: !input cleaning_mode
+      rooms_sweeping: !input rooms_sweeping
+      rooms_mopping: !input rooms_mopping
+      rooms_sweeping_and_mopping: !input rooms_sweeping_and_mopping
+  - variables:
+      exceptions: "{{ rooms_sweeping + rooms_mopping + rooms_sweeping_and_mopping }}"
+      robot_entities: "{{ device_entities(device_id(vacuum)) }}"
+  - variables:
+      per_room: "{{ exceptions | count > 0 }}"
+      cleangenius: >
+        {{ robot_entities | select('match', 'select[.].*_cleangenius$') | first | default('') }}
+      per_room_switch: >
+        {{ robot_entities | select('match', 'switch[.].*_customized_cleaning$') | first | default('') }}
+      targets: >
+        {% set ns = namespace(targets=[]) %}
+        {% set modes = robot_entities | select('match', 'select[.].*_cleaning_mode$') | list %}
+        {% set room_modes = modes | select('search', '_room_[0-9]+_cleaning_mode$') | list %}
+        {% if exceptions | count > 0 %}
+          {# "Vacuum first, then mop" does not exist per room #}
+          {% set base = 'sweeping_and_mopping' if cleaning_mode == 'mopping_after_sweeping'
+                        else cleaning_mode %}
+          {% for entity in (room_modes + exceptions) | unique %}
+            {% set mode = 'sweeping' if entity in rooms_sweeping
+                          else 'mopping' if entity in rooms_mopping
+                          else 'sweeping_and_mopping' if entity in rooms_sweeping_and_mopping
+                          else base %}
+            {% if mode != 'unchanged' %}
+              {% set ns.targets = ns.targets + [{'entity': entity, 'mode': mode}] %}
+            {% endif %}
+          {% endfor %}
+        {% elif cleaning_mode != 'unchanged' %}
+          {% set entity = modes | reject('in', room_modes) | first | default('select.not_found') %}
+          {% set ns.targets = [{'entity': entity, 'mode': cleaning_mode}] %}
+        {% endif %}
+        {{ ns.targets }}
+
+  - if: "{{ targets | count > 0 }}"
+    then:
+      # CleanGenius chooses the mode itself and blocks the other settings
+      - if: "{{ cleangenius != '' and states(cleangenius) not in ['off', 'unavailable', 'unknown'] }}"
+        then:
+          - action: select.select_option
+            continue_on_error: true
+            target:
+              entity_id: "{{ cleangenius }}"
+            data:
+              option: "off"
+          - wait_template: "{{ is_state(cleangenius, 'off') }}"
+            timeout: "00:00:30"
+
+      - if: "{{ per_room_switch != '' and not is_state(per_room_switch, 'on' if per_room else 'off') }}"
+        then:
+          - action: "switch.turn_{{ 'on' if per_room else 'off' }}"
+            continue_on_error: true
+            target:
+              entity_id: "{{ per_room_switch }}"
+
+      # The entities only become available after the changes above
+      - wait_template: >
+          {{ targets | map(attribute='entity') | map('states')
+             | select('in', ['unavailable', 'unknown']) | list | count == 0 }}
+        timeout: "00:00:30"
+
+      - repeat:
+          for_each: "{{ targets }}"
+          sequence:
+            - if: "{{ not is_state(repeat.item.entity, repeat.item.mode) }}"
               then:
-                - action: vacuum.clean_area
+                - action: select.select_option
+                  continue_on_error: true
                   target:
-                    entity_id: !input vacuum
+                    entity_id: "{{ repeat.item.entity }}"
                   data:
-                    cleaning_area_id: !input rooms
-            - stop: Nobody is home
+                    option: "{{ repeat.item.mode }}"
 
-        - repeat:
-            for_each: "{{ phones_home }}"
-            sequence:
-              - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-                continue_on_error: true
-                data:
-                  title: Cleaning
-                  message: "Should {{ room_names }} be cleaned now?"
-                  data:
-                    tag: "{{ tag }}"
-                    actions:
-                      - action: "{{ act_start }}"
-                        title: Start
-                      - action: "{{ act_delay }}"
-                        title: Delay
-                      - action: "{{ act_dismiss }}"
-                        title: Dismiss
-
-        - wait_for_trigger:
-            - trigger: event
-              event_type: mobile_app_notification_action
-              event_data:
-                action: "{{ act_start }}"
-            - trigger: event
-              event_type: mobile_app_notification_action
-              event_data:
-                action: "{{ act_delay }}"
-            - trigger: event
-              event_type: mobile_app_notification_action
-              event_data:
-                action: "{{ act_dismiss }}"
-          timeout: !input answer_timeout
-          continue_on_timeout: true
-
-        - variables:
-            answer: "{{ wait.trigger.event.data.action if wait.trigger else 'none' }}"
-
-        # The first answer counts: remove the question from all phones
-        - repeat:
-            for_each: "{{ phones_home }}"
-            sequence:
-              - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-                continue_on_error: true
-                data:
-                  message: clear_notification
-                  data:
-                    tag: "{{ tag }}"
-
-        - choose:
-            - conditions: "{{ answer == act_start }}"
+      # Never start in the wrong mode, e.g. mopping a room that must stay dry
+      - wait_template: >
+          {% set ns = namespace(ok=per_room_switch == ''
+             or is_state(per_room_switch, 'on' if per_room else 'off')) %}
+          {% for target in targets if not is_state(target.entity, target.mode) %}
+            {% set ns.ok = false %}
+          {% endfor %}
+          {{ ns.ok }}
+        timeout: "00:00:30"
+      - if: "{{ not wait.completed }}"
+        then:
+          - repeat:
+              for_each: "{{ phones }}"
               sequence:
-                - action: vacuum.clean_area
-                  target:
-                    entity_id: !input vacuum
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
                   data:
-                    cleaning_area_id: !input rooms
-                - stop: Started
-            - conditions: "{{ answer == act_delay }}"
-              sequence:
-                - delay: !input delay_time
-          default:
-            - stop: Dismissed or no answer
+                    title: Cleaning not started
+                    message: >
+                      The cleaning mode for {{ room_names }} could not be set.
+                      Is the robot busy, or is the mop missing?
+          - stop: The cleaning mode could not be set
+            error: true
+
+  - action: vacuum.clean_area
+    target:
+      entity_id: !input vacuum
+    data:
+      cleaning_area_id: !input rooms
