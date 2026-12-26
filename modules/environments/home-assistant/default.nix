@@ -36,6 +36,11 @@ in
         "vodafone_station"
       ];
 
+      # Integrations that are not part of Home Assistant itself
+      customComponents = [
+        (pkgs.callPackage ./dreame-vacuum.nix { }) # MOVA vacuum cleaner
+      ];
+
       config = {
         default_config = { };
 
