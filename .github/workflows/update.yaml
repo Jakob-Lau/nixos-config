@@ -26,9 +26,14 @@ jobs:
         run: nix flake update
 
       # Only consider tags like v2.0.5, betas are tagged as v2.0.0b25.
+      # The filename is needed, otherwise it looks for the version inside of nixpkgs.
       # mini-racer has to be updated by hand, its download url differs per release.
       - name: Update dreame-vacuum
-        run: nix run --inputs-from . nixpkgs#nix-update -- --flake dreame-vacuum --version-regex '^v([0-9.]+)$'
+        run: |
+          nix run --inputs-from . nixpkgs#nix-update -- \
+            --flake dreame-vacuum \
+            --override-filename pkgs/dreame-vacuum/default.nix \
+            --version-regex '^v([0-9.]+)$'
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v7
