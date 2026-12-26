@@ -1,0 +1,187 @@
+blueprint:
+  name: Ask to clean
+  description: >
+    At a planned time, asks everyone at home whether the selected rooms should
+    be cleaned now. The notification offers Start, Delay and Dismiss.
+    Create one automation from this blueprint per entry in the cleaning plan.
+  domain: automation
+  homeassistant:
+    min_version: "2026.3.0"
+  input:
+    vacuum:
+      name: Vacuum
+      description: Its rooms must already be mapped to Home Assistant areas.
+      selector:
+        entity:
+          filter:
+            - domain: vacuum
+    rooms:
+      name: Rooms
+      selector:
+        area:
+          multiple: true
+    start_time:
+      name: Time
+      default: "10:00:00"
+      selector:
+        time:
+    weekdays:
+      name: Weekdays
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - { value: mon, label: Monday }
+            - { value: tue, label: Tuesday }
+            - { value: wed, label: Wednesday }
+            - { value: thu, label: Thursday }
+            - { value: fri, label: Friday }
+            - { value: sat, label: Saturday }
+            - { value: sun, label: Sunday }
+    phones:
+      name: Phones
+      description: >
+        Phones with the companion app and location enabled. A person counts as
+        home when their phone is home.
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: mobile_app
+    delay_time:
+      name: Delay
+      description: How long to wait before asking again after "Delay".
+      default: { hours: 1 }
+      selector:
+        duration:
+    answer_timeout:
+      name: Answer timeout
+      description: Without an answer in this time, the cleaning is skipped.
+      default: { hours: 2 }
+      selector:
+        duration:
+    max_questions:
+      name: Maximum number of questions
+      default: 8
+      selector:
+        number:
+          min: 1
+          max: 24
+          mode: box
+    clean_when_away:
+      name: Clean without asking when nobody is home
+      default: true
+      selector:
+        boolean:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: !input start_time
+
+conditions:
+  - condition: time
+    weekday: !input weekdays
+
+actions:
+  # Must be an action step: context is not available in top-level variables
+  - variables:
+      rooms: !input rooms
+      phones: !input phones
+      clean_when_away: !input clean_when_away
+      room_names: "{{ rooms | map('area_name') | join(', ') }}"
+      tag: "cleaning_{{ context.id }}"
+      act_start: "START_{{ context.id }}"
+      act_delay: "DELAY_{{ context.id }}"
+      act_dismiss: "DISMISS_{{ context.id }}"
+
+  - repeat:
+      count: !input max_questions
+      sequence:
+        - variables:
+            phones_home: >
+              {% set ns = namespace(home=[]) %}
+              {% for phone in phones %}
+                {% if device_entities(phone) | select('match', 'device_tracker')
+                      | select('is_state', 'home') | list | count > 0 %}
+                  {% set ns.home = ns.home + [phone] %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.home }}
+
+        - if: "{{ phones_home | count == 0 }}"
+          then:
+            - if: "{{ clean_when_away }}"
+              then:
+                - action: vacuum.clean_area
+                  target:
+                    entity_id: !input vacuum
+                  data:
+                    cleaning_area_id: !input rooms
+            - stop: Nobody is home
+
+        - repeat:
+            for_each: "{{ phones_home }}"
+            sequence:
+              - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                continue_on_error: true
+                data:
+                  title: Cleaning
+                  message: "Should {{ room_names }} be cleaned now?"
+                  data:
+                    tag: "{{ tag }}"
+                    actions:
+                      - action: "{{ act_start }}"
+                        title: Start
+                      - action: "{{ act_delay }}"
+                        title: Delay
+                      - action: "{{ act_dismiss }}"
+                        title: Dismiss
+
+        - wait_for_trigger:
+            - trigger: event
+              event_type: mobile_app_notification_action
+              event_data:
+                action: "{{ act_start }}"
+            - trigger: event
+              event_type: mobile_app_notification_action
+              event_data:
+                action: "{{ act_delay }}"
+            - trigger: event
+              event_type: mobile_app_notification_action
+              event_data:
+                action: "{{ act_dismiss }}"
+          timeout: !input answer_timeout
+          continue_on_timeout: true
+
+        - variables:
+            answer: "{{ wait.trigger.event.data.action if wait.trigger else 'none' }}"
+
+        # The first answer counts: remove the question from all phones
+        - repeat:
+            for_each: "{{ phones_home }}"
+            sequence:
+              - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                continue_on_error: true
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ tag }}"
+
+        - choose:
+            - conditions: "{{ answer == act_start }}"
+              sequence:
+                - action: vacuum.clean_area
+                  target:
+                    entity_id: !input vacuum
+                  data:
+                    cleaning_area_id: !input rooms
+                - stop: Started
+            - conditions: "{{ answer == act_delay }}"
+              sequence:
+                - delay: !input delay_time
+          default:
+            - stop: Dismissed or no answer
