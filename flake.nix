@@ -22,10 +22,19 @@
 
       systems = [ "x86_64-linux" ];
 
+      # custom packages, usable as `pkgs.<name>`
+      flake.overlays.default = import ./pkgs;
+
       perSystem = { self', inputs', config, pkgs, system, ... }: {
         # make pkgs available to all `perSystem` functions
         _module.args.pkgs = import inputs.nixpkgs {
           inherit system;
+          overlays = [ self.overlays.default ];
+        };
+
+        # custom packages, to build and update them individually
+        packages = {
+          inherit (pkgs) dreame-vacuum mini-racer;
         };
       };
     };

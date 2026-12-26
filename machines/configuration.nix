@@ -3,16 +3,9 @@ let
   inherit
     (self.inputs)
     nixpkgs
-    nixpkgs-unstable
     nixos-hardware
     ;
   nixosSystem = nixpkgs.lib.makeOverridable nixpkgs.lib.nixosSystem;
-  overlay-unstable = final: prev: {
-    unstable = import nixpkgs-unstable {
-      inherit (final) system;
-      config.allowUnfree = true;
-    };
-  };
 
   customModules = import ./core/default.nix;
   baseModules = [
@@ -24,10 +17,7 @@ let
     {
       imports = [
         ({ pkgs, ... }: {
-          nixpkgs.overlays = [
-            overlay-unstable
-            (import ../pkgs)
-          ];
+          nixpkgs.overlays = [ self.overlays.default ];
           nix.nixPath = [
             "nixpkgs=${pkgs.path}"
           ];
