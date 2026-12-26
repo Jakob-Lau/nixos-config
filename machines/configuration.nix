@@ -26,7 +26,7 @@ let
         ({ pkgs, ... }: {
           nixpkgs.overlays = [
             overlay-unstable
-            # (import ../pkgs)  # enable once repository-root pkgs directory is used
+            (import ../pkgs)
           ];
           nix.nixPath = [
             "nixpkgs=${pkgs.path}"
