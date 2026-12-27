@@ -17,6 +17,7 @@ in
       enable = true;
       ipAddress = "192.168.0.96";
       domain = "jakobsclou.de";
+      environmentFile = secrets."caddy/env".path;
       rootRedirect = "dashboard";
     };
 
@@ -37,7 +38,7 @@ in
       enable = true;
       dnsEntry = "syncthing";
       guiUser = "jakob";
-      guiPasswordFile = "/etc/syncthing/gui-password";
+      guiPasswordFile = secrets."syncthing/gui-password".path;
       # name -> device ID (Syncthing: Actions > Show ID)
       devices = {
         phone = "WR644OD-YGGAGGA-M3CH7ML-UWSUX4I-KSYE3JP-BNAT7CS-ZYHFKTD-YSLCSQB";

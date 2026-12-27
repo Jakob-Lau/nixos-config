@@ -30,6 +30,12 @@ in
       description = "the domain the services should be hosted on.";
     };
 
+    environmentFile = mkOption {
+      type = types.str;
+      example = "/run/secrets/caddy/env";
+      description = "File on the machine containing INWX_USERNAME, INWX_PASSWORD and INWX_SHARED_SECRET";
+    };
+
     rootRedirect = mkOption {
       type = types.nullOr types.str;
       default = null;
@@ -124,7 +130,7 @@ in
         };
 
         # register certificate and enable tls on domain
-        environmentFile = "/etc/caddy/secrets.env";
+        environmentFile = cfg.environmentFile;
 
         virtualHosts =
           (builtins.listToAttrs (

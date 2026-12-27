@@ -1,0 +1,12 @@
+# Public keys that can decrypt the secrets, derived from SSH keys with ssh-to-age.
+# After changing them run `sops updatekeys <file>` for each secrets file.
+keys:
+  - &admin_jakob-pc age1uumuumqqrjw06velj23vwqg5ytxn8tuxadxu6q5peulsja20ng4s69qam5
+  - &host_server-jakob age105ga6y8q2tzdszla2nh9zheqq4me9kln6rzp2j5m8ndd0sg0g5asn44cey
+
+creation_rules:
+  - path_regex: ^secrets[/\\]server-jakob\.yaml$
+    key_groups:
+      - age:
+          - *admin_jakob-pc
+          - *host_server-jakob
