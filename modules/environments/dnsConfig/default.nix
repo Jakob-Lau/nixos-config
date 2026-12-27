@@ -100,7 +100,7 @@ in
             || cfg.rootRedirect == null
             || builtins.any (entry: entry.name == cfg.rootRedirect) cfg.entries;
           message = "dnsConfig: rootRedirect '${toString cfg.rootRedirect}' was not found in existing entries (existing: ${
-            lib.concatStringSep ", " (map (e: e.name) cfg.entries)
+            lib.concatStringsSep ", " (map (e: e.name) cfg.entries)
           }).";
         }
       ];

@@ -16,8 +16,6 @@ let
 in
 {
   options.my.profiles.dnsConfig.caddy = with lib; {
-    enable = mkEnableOption "Caddy as reverse proxy";
-
     environmentFile = mkOption {
       type = types.str;
       example = "/run/secrets/caddy/env";
@@ -25,7 +23,7 @@ in
     };
   };
 
-  config = lib.mkIf (dnsCfg.enable && cfg.enable) {
+  config = lib.mkIf dnsCfg.enable {
     services.caddy = {
       enable = true;
 

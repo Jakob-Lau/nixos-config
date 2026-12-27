@@ -20,10 +20,7 @@ in
       rootRedirect = "dashboard";
       dnsServer = "dnsmasq";
 
-      caddy = {
-        enable = true;
-        environmentFile = secrets."caddy/env".path;
-      };
+      caddy.environmentFile = secrets."caddy/env".path;
     };
 
     homepage.enable = true;
