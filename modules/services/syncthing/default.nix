@@ -120,7 +120,7 @@ in
     systemd.services.syncthing.serviceConfig.ExecStartPre =
       lib.mkIf (cfg.guiPasswordFile != null) "${pkgs.coreutils}/bin/test -r ${cfg.guiPasswordFile}";
 
-    # add dns entry to dnsmasq
+    # add dns entry
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       {
         name = cfg.dnsEntry;

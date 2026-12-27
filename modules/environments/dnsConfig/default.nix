@@ -1,21 +1,19 @@
-# dns server
-{ config, lib, pkgs, ... }:
+# hosting of the local services
+# Services register themselves in `entries`. These are used by
+# - caddy, to forward the hostnames to the services
+# - the dns server, to resolve the hostnames in the local network
+{ config, lib, ... }:
 let
   cfg = config.my.profiles.dnsConfig;
-
-  inwxTls = ''
-    tls {
-      dns inwx {
-        username {$INWX_USERNAME}
-        password {$INWX_PASSWORD}
-        shared_secret {$INWX_SHARED_SECRET}
-      }
-    }
-  '';
 in
 {
+  imports = [
+    ./caddy.nix
+    ./dnsmasq.nix
+  ];
+
   options.my.profiles.dnsConfig = with lib; {
-    enable = mkEnableOption "Local Network DNS Server + Reverse Proxy";
+    enable = mkEnableOption "Hosting of the local services (DNS server + reverse proxy)";
 
     ipAddress = mkOption {
       type = types.strMatching "^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$";
@@ -30,10 +28,19 @@ in
       description = "the domain the services should be hosted on.";
     };
 
-    environmentFile = mkOption {
-      type = types.str;
-      example = "/run/secrets/caddy/env";
-      description = "File on the machine containing INWX_USERNAME, INWX_PASSWORD and INWX_SHARED_SECRET";
+    dnsServer = mkOption {
+      type = types.enum [ "dnsmasq" ];
+      default = "dnsmasq";
+      description = "DNS server to resolve the hostnames of the entries with.";
+    };
+
+    upstreamServers = mkOption {
+      type = types.listOf types.str;
+      default = [
+        "8.8.8.8"
+        "8.8.4.4"
+      ];
+      description = "DNS servers to forward all other requests to, as IP addresses.";
     };
 
     rootRedirect = mkOption {
@@ -93,7 +100,7 @@ in
             || cfg.rootRedirect == null
             || builtins.any (entry: entry.name == cfg.rootRedirect) cfg.entries;
           message = "dnsConfig: rootRedirect '${toString cfg.rootRedirect}' was not found in existing entries (existing: ${
-            lib.concatStringSep ", " (map (e: e.name) cfg.entries)
+            lib.concatStringsSep ", " (map (e: e.name) cfg.entries)
           }).";
         }
       ];
@@ -101,63 +108,8 @@ in
 
     # --- actual config ---
     (lib.mkIf cfg.enable {
-      services.dnsmasq = {
-        enable = true;
-        settings = {
-          server = [
-            "8.8.8.8"
-            "8.8.4.4"
-          ];
-          # Listen on interfaces (local and tailsacle) for DNS requests
-          bind-interfaces = false;
-
-          address = builtins.map (entry: "/${entry.name}.${cfg.domain}/${cfg.ipAddress}") cfg.entries;
-
-          host-record = lib.optional (cfg.rootRedirect != null) "${cfg.domain},${cfg.ipAddress}";
-
-          # Increase cache size to solve "We detected weir network activity from you address" warning
-          cache-size = 2000;
-        };
-      };
-      services.caddy = {
-        enable = true;
-
-        package = pkgs.caddy.withPlugins {
-          plugins = [
-            "github.com/caddy-dns/inwx@v0.4.1"
-          ];
-          hash = "sha256-IhJSWRxfdRLNFPkSdr/GmeYU3B/jUyKLCIU5jwSmNzk=";
-        };
-
-        # register certificate and enable tls on domain
-        environmentFile = cfg.environmentFile;
-
-        virtualHosts =
-          (builtins.listToAttrs (
-            builtins.map (entry: {
-              name = "${entry.name}.${cfg.domain}";
-              value = {
-                extraConfig = ''
-                  ${inwxTls}
-
-                  reverse_proxy 127.0.0.1:${builtins.toString entry.port} {
-                    ${entry.extraConfig}
-                  }
-                '';
-              };
-            }) cfg.entries
-          ))
-          // lib.optionalAttrs (cfg.rootRedirect != null) {
-            "${cfg.domain}".extraConfig = ''
-              ${inwxTls}
-
-              redir https://${cfg.rootRedirect}.${cfg.domain}{uri} permanent
-            '';
-          };
-      };
-
-      # set webserver network ports to open (53 required for DNS server)
-      networking.firewall.allowedTCPPorts = [ 53 80 443 ];
+      # allow the clients to reach the dns server
+      networking.firewall.allowedTCPPorts = [ 53 ];
       networking.firewall.allowedUDPPorts = [ 53 ];
     })
   ];
