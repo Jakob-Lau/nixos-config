@@ -128,7 +128,7 @@ in
       ];
     };
 
-    # add dns entry to dnsmasq
+    # add dns entry
     my.profiles.dnsConfig.entries = [
       { name = cfg.dnsEntry; port = cfg.port; }
     ];

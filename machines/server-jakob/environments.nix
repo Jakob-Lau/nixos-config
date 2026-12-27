@@ -17,8 +17,13 @@ in
       enable = true;
       ipAddress = "192.168.0.96";
       domain = "jakobsclou.de";
-      environmentFile = secrets."caddy/env".path;
       rootRedirect = "dashboard";
+      dnsServer = "dnsmasq";
+
+      caddy = {
+        enable = true;
+        environmentFile = secrets."caddy/env".path;
+      };
     };
 
     homepage.enable = true;

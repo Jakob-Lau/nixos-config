@@ -46,7 +46,7 @@ in
 
     networking.firewall.allowedTCPPorts = [ cfg.port ];
 
-    # add dns entry to dnsmasq
+    # add dns entry
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       { name = cfg.dnsEntry; port = cfg.port; }
     ];
