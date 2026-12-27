@@ -18,9 +18,22 @@ in
       ipAddress = "192.168.0.96";
       domain = "jakobsclou.de";
       rootRedirect = "dashboard";
-      dnsServer = "dnsmasq";
+      dnsServer = "adguard-home"; # or "dnsmasq", without ad blocking
 
       caddy.environmentFile = secrets."caddy/env".path;
+
+      adguard-home = {
+        dnsEntry = "adguard";
+        user = "jakob";
+        passwordHashFile = secrets."adguard-home/password-hash".path;
+        # https://github.com/AdguardTeam/HostlistsRegistry
+        blocklists = [
+          { id = 1; name = "AdGuard DNS filter"; }
+          { id = 7; name = "Smart-TV Blocklist"; }
+          { id = 44; name = "HaGeZi's Threat Intelligence Feeds"; }
+          { id = 48; name = "HaGeZi's Pro Blocklist"; }
+        ];
+      };
     };
 
     homepage.enable = true;

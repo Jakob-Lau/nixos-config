@@ -86,6 +86,15 @@ To update the tailscale settings:
 sudo systemctl restart tailscaled
 ```
 
+### AdGuard Home
+
+The web UI login needs a bcrypt hash of the password, stored as `adguard-home/password-hash` in the [secrets](#secrets). Without it, DNS works but logins are rejected.
+
+To create a new hash:
+```shell
+nix-shell -p mkpasswd --run 'mkpasswd -m bcrypt'
+```
+
 # todos
 - [ ] How to properly define user groups per machine?
 - [ ] How to properly define the ssh keys per machine?

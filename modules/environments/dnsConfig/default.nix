@@ -8,6 +8,7 @@ let
 in
 {
   imports = [
+    ./adguard-home.nix
     ./caddy.nix
     ./dnsmasq.nix
   ];
@@ -29,9 +30,9 @@ in
     };
 
     dnsServer = mkOption {
-      type = types.enum [ "dnsmasq" ];
+      type = types.enum [ "dnsmasq" "adguard-home" ];
       default = "dnsmasq";
-      description = "DNS server to resolve the hostnames of the entries with.";
+      description = "DNS server to resolve the hostnames of the entries with. adguard-home also blocks ads.";
     };
 
     upstreamServers = mkOption {
