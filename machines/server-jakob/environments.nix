@@ -9,7 +9,7 @@ in
       enable = true;
       dnsEntry = "adguard";
       user = "jakob";
-      passwordHashFile = "/etc/adguardhome/password-hash";
+      passwordHashFile = secrets."adguard-home/password-hash".path;
       # https://github.com/AdguardTeam/HostlistsRegistry
       blocklists = [
         { id = 1; name = "AdGuard DNS filter"; }
