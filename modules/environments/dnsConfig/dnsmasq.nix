@@ -10,6 +10,10 @@ in
       enable = true;
       settings = {
         server = dnsCfg.upstreamServers;
+        # Only use the servers above, not the ones received via DHCP. The router
+        # might forward to this server, which would create a loop.
+        no-resolv = true;
+
         # Listen on interfaces (local and tailsacle) for DNS requests
         bind-interfaces = false;
 
