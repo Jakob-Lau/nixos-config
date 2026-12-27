@@ -44,6 +44,40 @@ in
       description = "DNS servers to forward requests to, as IP addresses.";
     };
 
+    blocklists = mkOption {
+      type = types.listOf (types.submodule ({ config, ... }: {
+        options = {
+          id = mkOption {
+            type = types.ints.positive;
+            example = 1;
+            description = "Unique ID. Use the registry ID for lists of the AdGuard registry.";
+          };
+
+          name = mkOption {
+            type = types.str;
+            example = "AdGuard DNS filter";
+            description = "Display name of the list.";
+          };
+
+          url = mkOption {
+            type = types.str;
+            default = "https://adguardteam.github.io/HostlistsRegistry/assets/filter_${toString config.id}.txt";
+            defaultText = "URL of the list with this ID in the AdGuard registry";
+            description = "URL to download the list from.";
+          };
+        };
+      }));
+      default = [ ];
+      example = [
+        { id = 1; name = "AdGuard DNS filter"; }
+      ];
+      description = ''
+        Blocklists to use, see https://github.com/AdguardTeam/HostlistsRegistry.
+        Lists added in the web UI are removed again on restart.
+        If empty, the blocklists are managed in the web UI.
+      '';
+    };
+
     dnsEntry = mkOption {
       type = types.nullOr types.str;
       default = null;
@@ -79,12 +113,16 @@ in
         assertion = cfg.dnsEntry == null || cfg.passwordHashFile != null;
         message = "my.profiles.adguard-home: passwordHashFile must be set when dnsEntry is set, otherwise the web UI is exposed without a password.";
       }
+      {
+        assertion = lib.allUnique (map (list: list.id) cfg.blocklists);
+        message = "my.profiles.adguard-home: the IDs of the blocklists must be unique.";
+      }
     ];
 
     services.adguardhome = {
       enable = true;
 
-      # Blocklists, custom rules etc. are managed in the web UI.
+      # Custom rules etc. are managed in the web UI.
       # The settings below always take precedence.
       mutableSettings = true;
 
@@ -121,6 +159,11 @@ in
             enabled = true;
           }) localDomains;
         };
+      } // lib.optionalAttrs (cfg.blocklists != [ ]) {
+        filters = map (list: {
+          inherit (list) id name url;
+          enabled = true;
+        }) cfg.blocklists;
       };
     };
 
