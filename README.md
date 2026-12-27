@@ -89,7 +89,3 @@ sudo systemctl restart tailscaled
 # todos
 - [ ] How to properly define user groups per machine?
 - [ ] How to properly define the ssh keys per machine?
-- [ ] Last successful backup is displayed in dashbaord
-  - [ ] Backup History anzeigen (letzten 4)
-- [ ] Apps displayed in dashboard open the correct app on mobile instead of routing to the url
-- [ ] HomeAssistant und Immich auf unstable laufen lassen (regelmäßige Updates)
