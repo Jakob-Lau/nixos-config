@@ -47,6 +47,9 @@ buildPythonPackage rec {
     js = MiniRacer()
     js.eval("function sum(n) { let s = 0; for (let i = 0; i < n; i++) s += i; return s; }")
     assert js.call("sum", 1000000) == 499999500000
+
+    # Close explicitly, the implicit cleanup at interpreter exit can deadlock
+    js.close()
     EOF
 
     runHook postCheck
