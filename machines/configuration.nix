@@ -4,6 +4,7 @@ let
     (self.inputs)
     nixpkgs
     nixos-hardware
+    sops-nix
     ;
   nixosSystem = nixpkgs.lib.makeOverridable nixpkgs.lib.nixosSystem;
 
@@ -25,6 +26,7 @@ let
         })
       ];
     }
+    sops-nix.nixosModules.sops
     ../modules
     # ../profiles
   ];

@@ -11,6 +11,10 @@
       url = "github:nix-community/nixos-generators";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, flake-parts, ... }@inputs:
@@ -35,6 +39,16 @@
         # custom packages, to build and update them individually
         packages = {
           inherit (pkgs) dreame-vacuum mini-racer;
+        };
+
+        # tools to work on this repo, start with `nix develop`
+        devShells.default = pkgs.mkShell {
+          packages = with pkgs; [
+            sops
+            age
+            ssh-to-age
+            nixfmt
+          ];
         };
       };
     };
