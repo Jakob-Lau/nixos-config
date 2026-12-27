@@ -68,7 +68,7 @@ in
       5683 # CoIoT, status updates of Shelly devices of generation 1
     ];
 
-    # add dns entry to dnsmasq
+    # add dns entry
     my.profiles.dnsConfig.entries = lib.mkIf (cfg.dnsEntry != null) [
       {
         name = cfg.dnsEntry;

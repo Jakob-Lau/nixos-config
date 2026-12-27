@@ -1,6 +1,7 @@
 { ... }:
 {
   imports = [
+    ./adguard-home
     ./dnsConfig
     ./home-assistant
     ./homepage

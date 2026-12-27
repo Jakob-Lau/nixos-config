@@ -1,4 +1,5 @@
-# dns server
+# hostnames and reverse proxy of the local services
+# the hostnames are resolved by adguard-home
 { config, lib, pkgs, ... }:
 let
   cfg = config.my.profiles.dnsConfig;
@@ -15,7 +16,7 @@ let
 in
 {
   options.my.profiles.dnsConfig = with lib; {
-    enable = mkEnableOption "Local Network DNS Server + Reverse Proxy";
+    enable = mkEnableOption "Local hostnames + Reverse Proxy";
 
     ipAddress = mkOption {
       type = types.strMatching "^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$";
@@ -95,24 +96,6 @@ in
 
     # --- actual config ---
     (lib.mkIf cfg.enable {
-      services.dnsmasq = {
-        enable = true;
-        settings = {
-          server = [
-            "8.8.8.8"
-            "8.8.4.4"
-          ];
-          # Listen on interfaces (local and tailsacle) for DNS requests
-          bind-interfaces = false;
-
-          address = builtins.map (entry: "/${entry.name}.${cfg.domain}/${cfg.ipAddress}") cfg.entries;
-
-          host-record = lib.optional (cfg.rootRedirect != null) "${cfg.domain},${cfg.ipAddress}";
-
-          # Increase cache size to solve "We detected weir network activity from you address" warning
-          cache-size = 2000;
-        };
-      };
       services.caddy = {
         enable = true;
 
@@ -150,9 +133,8 @@ in
           };
       };
 
-      # set webserver network ports to open (53 required for DNS server)
-      networking.firewall.allowedTCPPorts = [ 53 80 443 ];
-      networking.firewall.allowedUDPPorts = [ 53 ];
+      # set webserver network ports to open
+      networking.firewall.allowedTCPPorts = [ 80 443 ];
     })
   ];
 }
