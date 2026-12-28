@@ -46,6 +46,12 @@ in
       config = {
         default_config = { };
 
+        # Needed to log in from other apps, e.g. AI assistants using the MCP server.
+        # Doesn't make Home Assistant reachable from the internet.
+        homeassistant = lib.mkIf (cfg.dnsEntry != null) {
+          external_url = "https://${cfg.dnsEntry}.${domain}";
+        };
+
         # Created in the web UI, which only saves them to these files
         automation = "!include automations.yaml";
         script = "!include scripts.yaml";
