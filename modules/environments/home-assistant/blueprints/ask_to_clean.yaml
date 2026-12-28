@@ -2,7 +2,7 @@ blueprint:
   name: Ask to clean
   description: >
     At a planned time, asks everyone at home whether the selected rooms should
-    be cleaned now. The notification offers Start, Delay and Dismiss.
+    be cleaned now. The notification offers Starten, Später and Ablehnen.
     Create one automation from this blueprint per entry in the cleaning plan.
   domain: automation
   homeassistant:
@@ -101,7 +101,7 @@ blueprint:
             - integration: mobile_app
     delay_time:
       name: Delay
-      description: How long to wait before asking again after "Delay".
+      description: How long to wait before asking again after "Später".
       default: { hours: 1 }
       selector:
         duration:
@@ -176,17 +176,17 @@ actions:
                   - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                     continue_on_error: true
                     data:
-                      title: Cleaning
-                      message: "Should {{ room_names }} be cleaned now?"
+                      title: Reinigung
+                      message: "Jetzt reinigen: {{ room_names }}?"
                       data:
                         tag: "{{ tag }}"
                         actions:
                           - action: "{{ act_start }}"
-                            title: Start
+                            title: Starten
                           - action: "{{ act_delay }}"
-                            title: Delay
+                            title: Später
                           - action: "{{ act_dismiss }}"
-                            title: Dismiss
+                            title: Ablehnen
 
             - wait_for_trigger:
                 - trigger: event
@@ -325,10 +325,10 @@ actions:
                 - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                   continue_on_error: true
                   data:
-                    title: Cleaning not started
+                    title: Reinigung nicht gestartet
                     message: >
-                      The cleaning mode for {{ room_names }} could not be set.
-                      Is the robot busy, or is the mop missing?
+                      Der Reinigungsmodus konnte nicht eingestellt werden ({{ room_names }}).
+                      Ist der Roboter beschäftigt oder fehlt der Mopp?
           - stop: The cleaning mode could not be set
             error: true
 
