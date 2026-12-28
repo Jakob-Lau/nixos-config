@@ -4,8 +4,11 @@ let
   cfg = config.my.profiles.dnsConfig.caddy;
   dnsCfg = config.my.profiles.dnsConfig;
 
+  # The local DNS server rewrites the domain to the local IP, so caddy could not
+  # find its zone there. Use the upstream servers for the DNS challenge instead.
   inwxTls = ''
     tls {
+      resolvers ${lib.concatStringsSep " " dnsCfg.upstreamServers}
       dns inwx {
         username {$INWX_USERNAME}
         password {$INWX_PASSWORD}
