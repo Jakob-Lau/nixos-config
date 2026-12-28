@@ -3,6 +3,7 @@ blueprint:
   description: >
     At a planned time, asks everyone at home whether the selected rooms should
     be cleaned now. The notification offers Starten, Später and Ablehnen.
+    Without an answer the cleaning starts by itself after a short time.
     Create one automation from this blueprint per entry in the cleaning plan.
     Starting the automation manually, e.g. from a dashboard, cleans right away
     without asking. This also works while the automation is turned off.
@@ -107,9 +108,24 @@ blueprint:
       default: { hours: 1 }
       selector:
         duration:
+    auto_start:
+      name: Start without an answer
+      description: >
+        Turned off, the cleaning is skipped if nobody answers.
+      default: true
+      selector:
+        boolean:
+    auto_start_delay:
+      name: Time to object
+      description: How long to wait for an answer before starting by itself.
+      default: { minutes: 5 }
+      selector:
+        duration:
     answer_timeout:
       name: Answer timeout
-      description: Without an answer in this time, the cleaning is skipped.
+      description: >
+        Only used if "Start without an answer" is turned off. Without an answer
+        in this time, the cleaning is skipped.
       default: { hours: 2 }
       selector:
         duration:
@@ -145,6 +161,9 @@ actions:
       phones: !input phones
       clean_when_away: !input clean_when_away
       max_questions: !input max_questions
+      auto_start: !input auto_start
+      auto_start_delay: !input auto_start_delay
+      answer_timeout: !input answer_timeout
       room_names: "{{ rooms | map('area_name') | join(', ') }}"
       # The same for every run, so that a manual start can remove an open question
       tag: "cleaning_{{ this.entity_id }}"
@@ -187,14 +206,23 @@ actions:
             - variables:
                 decision: "{{ 'start' if started_manually or clean_when_away else 'skip' }}"
           else:
+            - variables:
+                # iPhones only show the buttons after pressing and holding
+                question: >
+                  {% if auto_start %}
+                    Startet um {{ (now() + timedelta(**auto_start_delay)).strftime('%H:%M') }} Uhr.
+                    Gedrückt halten zum Verschieben oder Ablehnen.
+                  {% else %}
+                    Jetzt reinigen? Gedrückt halten zum Antworten.
+                  {% endif %}
             - repeat:
                 for_each: "{{ phones_home }}"
                 sequence:
                   - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                     continue_on_error: true
                     data:
-                      title: Reinigung
-                      message: "Jetzt reinigen: {{ room_names }}?"
+                      title: "Reinigung: {{ room_names }}"
+                      message: "{{ question.split() | join(' ') }}"
                       data:
                         tag: "{{ tag }}"
                         actions:
@@ -218,13 +246,14 @@ actions:
                   event_type: mobile_app_notification_action
                   event_data:
                     action: "{{ act_dismiss }}"
-              timeout: !input answer_timeout
+              timeout: "{{ auto_start_delay if auto_start else answer_timeout }}"
               continue_on_timeout: true
 
             - variables:
                 answer: "{{ wait.trigger.event.data.action if wait.trigger else 'none' }}"
                 decision: >
-                  {{ {act_start: 'start', act_delay: 'delay'}.get(answer, 'skip') }}
+                  {{ {act_start: 'start', act_delay: 'delay', act_dismiss: 'skip'}
+                     .get(answer, 'start' if auto_start else 'skip') }}
 
             # The first answer counts: remove the question from all phones
             - repeat:
