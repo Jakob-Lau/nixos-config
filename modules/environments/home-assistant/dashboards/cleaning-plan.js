@@ -4,15 +4,18 @@
 // Use it as a section of a normal dashboard:
 //   strategy:
 //     type: custom:cleaning-plan
-//     show: upcoming | start
+//     show: plan | upcoming | start
+//
+// plan combines the other two: every row has the next run on the left and a
+// button for an additional run on the right, which keeps the planned one
 
 const BLUEPRINT = "ask_to_clean.yaml";
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const MODES = {
-  sweeping: { name: "Nur saugen", icon: "mdi:broom" },
-  mopping: { name: "Nur wischen", icon: "mdi:pail" },
+  sweeping: { name: "Saugen", icon: "mdi:broom" },
+  mopping: { name: "Wischen", icon: "mdi:pail" },
   sweeping_and_mopping: { name: "Saugen + wischen", icon: "mdi:robot-vacuum" },
-  mopping_after_sweeping: { name: "Saugen, dann wischen", icon: "mdi:robot-vacuum" },
+  mopping_after_sweeping: { name: "Saugen → wischen", icon: "mdi:robot-vacuum" },
 };
 const CURRENT_MODE = { name: "Aktueller Modus", icon: "mdi:robot-vacuum" };
 const EXCEPTIONS = ["rooms_sweeping", "rooms_mopping", "rooms_sweeping_and_mopping"];
@@ -68,13 +71,34 @@ const upcoming = (plans, index, value) => `
   {%- else -%}
     {%- set days = (next.at.date() - now().date()).days -%}
     {%- set day = 'Heute' if days == 0 else 'Morgen' if days == 1
-                  else names[next.at.weekday()] ~ ', ' ~ next.at.strftime('%d.%m.') -%}
+                  else names[next.at.weekday()] ~ ' ' ~ next.at.strftime('%d.%m.') -%}
     {%- set ns.runs = ns.runs + [dict(p, ts=as_timestamp(next.at),
-                                      when=day ~ ', ' ~ next.at.strftime('%H:%M') ~ ' Uhr')] -%}
+                                      when=day ~ ' ' ~ next.at.strftime('%H:%M'))] -%}
   {%- endif -%}
 {%- endfor -%}
 {%- set run = (ns.runs | sort(attribute='ts'))[${index}] -%}
 {{ ${value} }}`;
+
+// Only used to sort the cards when the page is loaded, the shown date comes
+// from the template above
+function nextRun(hass, plan) {
+  if (hass.states[plan.entity].state !== "on") return Infinity;
+  const [hours, minutes] = plan.time.split(":").map(Number);
+  for (let offset = 0; offset < 8; offset++) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    date.setHours(hours, minutes, 0, 0);
+    // getDay() starts on Sunday, the plan on Monday
+    if (date > new Date() && plan.days.includes((date.getDay() + 6) % 7)) return date.getTime();
+  }
+  return Infinity;
+}
+
+const startAction = (plan) => ({
+  action: "perform-action",
+  perform_action: "automation.trigger",
+  target: { entity_id: plan.entity },
+});
 
 const card = (options) => ({
   type: "custom:mushroom-template-card",
@@ -85,6 +109,31 @@ const card = (options) => ({
 });
 
 const SECTIONS = {
+  plan: {
+    heading: { heading: "Putzplan", icon: "mdi:calendar-clock" },
+    // Every card belongs to one automation, so its button always starts the
+    // cleaning that is written next to it
+    cards: (plans, hass) =>
+      plans
+        .map((plan) => ({ plan, next: nextRun(hass, plan) }))
+        .sort((a, b) => (a.next === b.next ? 0 : a.next - b.next))
+        .flatMap(({ plan }) => [
+          card({
+            entity: plan.entity,
+            primary: plan.rooms,
+            secondary: upcoming([plan], 0, "run.when ~ ' · ' ~ run.mode"),
+            icon: plan.icon,
+            tap_action: { action: "more-info" },
+            grid_options: { columns: 10 },
+          }),
+          card({
+            icon: "mdi:play",
+            tap_action: startAction(plan),
+            icon_tap_action: startAction(plan),
+            grid_options: { columns: 2 },
+          }),
+        ]),
+  },
   upcoming: {
     heading: { heading: "Nächste Reinigungen", icon: "mdi:calendar-clock" },
     cards: (plans) =>
@@ -104,11 +153,7 @@ const SECTIONS = {
           primary: plan.rooms,
           secondary: plan.mode,
           icon: "mdi:play",
-          tap_action: {
-            action: "perform-action",
-            perform_action: "automation.trigger",
-            target: { entity_id: plan.entity },
-          },
+          tap_action: startAction(plan),
         }),
       ),
   },
@@ -119,7 +164,7 @@ class CleaningPlanStrategy extends HTMLElement {
     const section = SECTIONS[config.show ?? "upcoming"];
     let cards;
     try {
-      cards = section.cards(await loadPlans(hass));
+      cards = section.cards(await loadPlans(hass), hass);
       if (!cards.length) {
         cards = [{ type: "markdown", content: "Noch keine Automation aus „Ask to clean“ vorhanden." }];
       }
