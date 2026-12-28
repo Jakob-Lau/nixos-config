@@ -3,6 +3,10 @@
 { ... }:
 {
   sops.secrets = {
+    "adguard-home/password-hash" = {
+      restartUnits = [ "adguardhome.service" ];
+    };
+
     "syncthing/gui-password" = {
       owner = "syncthing";
       restartUnits = [ "syncthing.service" ];
