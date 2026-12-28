@@ -5,6 +5,11 @@
 { config, lib, ... }:
 let
   cfg = config.my.profiles.dnsConfig;
+
+  # port -> entries, for all ports used by more than one entry
+  duplicatePorts = lib.filterAttrs (_: entries: lib.length entries > 1) (
+    lib.groupBy (entry: toString entry.port) cfg.entries
+  );
 in
 {
   imports = [
@@ -103,6 +108,17 @@ in
           message = "dnsConfig: rootRedirect '${toString cfg.rootRedirect}' was not found in existing entries (existing: ${
             lib.concatStringsSep ", " (map (e: e.name) cfg.entries)
           }).";
+        }
+
+        {
+          assertion = !cfg.enable || duplicatePorts == { };
+          message = "dnsConfig: each port can only be used by one entry, but found: ${
+            lib.concatStringsSep "; " (
+              lib.mapAttrsToList (
+                port: entries: "${port} (${lib.concatMapStringsSep ", " (e: e.name) entries})"
+              ) duplicatePorts
+            )
+          }.";
         }
       ];
     }

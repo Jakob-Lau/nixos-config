@@ -5,8 +5,6 @@ let
   cfg = config.my.profiles.dnsConfig.adguard-home;
   dnsCfg = config.my.profiles.dnsConfig;
 
-  configFile = "/var/lib/AdGuardHome/AdGuardHome.yaml";
-
   # hostnames of the local services
   localDomains =
     map (entry: "${entry.name}.${dnsCfg.domain}") dnsCfg.entries
@@ -14,11 +12,15 @@ let
 
   passwordPlaceholder = "@ADGUARD_PASSWORD_HASH@";
 
+  # AdGuard Home can only read the password hash from its config file. Nix must not
+  # write it there, as everyone can read the nix store. So the generated config
+  # contains a placeholder, which is replaced on the server before each start.
+  #
   # Without the hash the placeholder stays in place. It is not a valid hash, so
   # logins are rejected, but DNS keeps working for the whole network.
   insertPassword = pkgs.writeShellScript "adguardhome-insert-password" ''
     if ! ${pkgs.replace-secret}/bin/replace-secret \
-      '${passwordPlaceholder}' ${lib.escapeShellArg cfg.passwordHashFile} ${configFile}
+      '${passwordPlaceholder}' ${lib.escapeShellArg cfg.passwordHashFile} "$STATE_DIRECTORY/AdGuardHome.yaml"
     then
       echo "Could not read ${cfg.passwordHashFile}, web UI login is disabled" >&2
     fi
@@ -63,8 +65,16 @@ in
       ];
       description = ''
         Blocklists to use, see https://github.com/AdguardTeam/HostlistsRegistry.
-        Lists added in the web UI are removed again on restart.
-        If empty, the blocklists are managed in the web UI.
+      '';
+    };
+
+    userRules = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "@@||example.com^" "||ads.example.com^" ];
+      description = ''
+        Custom filtering rules, e.g. to unblock (`@@||example.com^`) or block
+        (`||example.com^`) a domain including its subdomains.
       '';
     };
 
@@ -108,9 +118,8 @@ in
     services.adguardhome = {
       enable = true;
 
-      # Custom rules etc. are managed in the web UI.
-      # The settings below always take precedence.
-      mutableSettings = true;
+      # Everything is configured here, changes in the web UI are lost on restart
+      mutableSettings = false;
 
       settings = {
         # Only reachable from outside through caddy (see dnsEntry)
@@ -138,18 +147,19 @@ in
           filtering_enabled = true;
           rewrites_enabled = true;
 
-          # Rewrites added in the web UI are removed again on restart
           rewrites = map (domain: {
             inherit domain;
             answer = dnsCfg.ipAddress;
             enabled = true;
           }) localDomains;
         };
-      } // lib.optionalAttrs (cfg.blocklists != [ ]) {
+
         filters = map (list: {
           inherit (list) id name url;
           enabled = true;
         }) cfg.blocklists;
+
+        user_rules = cfg.userRules;
       };
     };
 
@@ -177,14 +187,5 @@ in
         href = "https://${cfg.dnsEntry}.${dnsCfg.domain}";
       }
     ];
-
-    # backup description
-    my.profiles.backup.jobs.adguard-home = {
-      script = ''
-        echo "Backing up AdGuard Home (config only, no query log)..."
-
-        ${pkgs.rsync}/bin/rsync -a ${configFile} "$BACKUP_DIR/"
-      '';
-    };
   };
 }
