@@ -43,6 +43,12 @@ in
         pkgs.dreame-vacuum # MOVA vacuum cleaner
       ];
 
+      # Cards for the dashboards, which are created in the web UI.
+      # Card packages added in the web UI are not loaded, add them here instead.
+      customLovelaceModules = [
+        pkgs.home-assistant-custom-lovelace-modules.mushroom
+      ];
+
       config = {
         default_config = { };
 
