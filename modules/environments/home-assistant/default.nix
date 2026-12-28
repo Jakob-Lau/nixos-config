@@ -7,6 +7,15 @@ let
   port = 8123;
 
   configDir = config.services.home-assistant.configDir;
+
+  # Dashboard sections that show the automations of the ask_to_clean blueprint
+  cleaningPlan =
+    pkgs.writeTextDir "cleaning-plan.js" (builtins.readFile ./dashboards/cleaning-plan.js)
+    // {
+      pname = "cleaning-plan";
+      # Makes browsers load the new file after a change
+      version = builtins.substring 0 8 (builtins.hashFile "sha256" ./dashboards/cleaning-plan.js);
+    };
 in
 {
   options.my.profiles.home-assistant = with lib; {
@@ -47,6 +56,7 @@ in
       # Card packages added in the web UI are not loaded, add them here instead.
       customLovelaceModules = [
         pkgs.home-assistant-custom-lovelace-modules.mushroom
+        cleaningPlan
       ];
 
       config = {
