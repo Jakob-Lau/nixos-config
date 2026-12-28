@@ -4,6 +4,8 @@ blueprint:
     At a planned time, asks everyone at home whether the selected rooms should
     be cleaned now. The notification offers Starten, Später and Ablehnen.
     Create one automation from this blueprint per entry in the cleaning plan.
+    Starting the automation manually, e.g. from a dashboard, cleans right away
+    without asking. This also works while the automation is turned off.
   domain: automation
   homeassistant:
     min_version: "2026.3.0"
@@ -125,8 +127,8 @@ blueprint:
       selector:
         boolean:
 
-mode: single
-max_exceeded: silent
+# A manual start must also work while a question is still waiting for an answer
+mode: restart
 
 triggers:
   - trigger: time
@@ -144,12 +146,27 @@ actions:
       clean_when_away: !input clean_when_away
       max_questions: !input max_questions
       room_names: "{{ rooms | map('area_name') | join(', ') }}"
-      tag: "cleaning_{{ context.id }}"
+      # The same for every run, so that a manual start can remove an open question
+      tag: "cleaning_{{ this.entity_id }}"
+      # automation.trigger sets the platform to none
+      started_manually: "{{ trigger.platform is none }}"
       # Overwritten in the loop below
       decision: skip
       act_start: "START_{{ context.id }}"
       act_delay: "DELAY_{{ context.id }}"
       act_dismiss: "DISMISS_{{ context.id }}"
+
+  - if: "{{ started_manually }}"
+    then:
+      - repeat:
+          for_each: "{{ phones }}"
+          sequence:
+            - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+              continue_on_error: true
+              data:
+                message: clear_notification
+                data:
+                  tag: "{{ tag }}"
 
   # Ask until there is a decision: start, skip, or delay (asks again)
   - repeat:
@@ -165,10 +182,10 @@ actions:
               {% endfor %}
               {{ ns.home }}
 
-        - if: "{{ phones_home | count == 0 }}"
+        - if: "{{ started_manually or phones_home | count == 0 }}"
           then:
             - variables:
-                decision: "{{ 'start' if clean_when_away else 'skip' }}"
+                decision: "{{ 'start' if started_manually or clean_when_away else 'skip' }}"
           else:
             - repeat:
                 for_each: "{{ phones_home }}"
