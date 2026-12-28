@@ -7,6 +7,26 @@ let
   port = 8123;
 
   configDir = config.services.home-assistant.configDir;
+
+  # Builds the dashboard from the automations of the ask_to_clean blueprint
+  cleaningDashboard =
+    pkgs.writeTextDir "cleaning-dashboard.js" (builtins.readFile ./dashboards/cleaning-dashboard.js)
+    // {
+      pname = "cleaning-dashboard";
+      # Makes browsers load the new file after a change
+      version = builtins.substring 0 8 (builtins.hashFile "sha256" ./dashboards/cleaning-dashboard.js);
+    };
+
+  cleaningDashboardConfig = (pkgs.formats.yaml { }).generate "cleaning-dashboard.yaml" {
+    strategy = {
+      type = "custom:cleaning";
+      style = "mushroom"; # or "default"
+      quick_clean = {
+        name = "Küche + Esszimmer saugen";
+        script = "script.vacuum_kitchen_dining_room";
+      };
+    };
+  };
 in
 {
   options.my.profiles.home-assistant = with lib; {
@@ -43,8 +63,22 @@ in
         pkgs.dreame-vacuum # MOVA vacuum cleaner
       ];
 
+      customLovelaceModules = [
+        pkgs.home-assistant-custom-lovelace-modules.mushroom
+        cleaningDashboard
+      ];
+
       config = {
         default_config = { };
+
+        lovelace.dashboards.cleaning-plan = {
+          mode = "yaml";
+          title = "Putzplan";
+          icon = "mdi:robot-vacuum";
+          show_in_sidebar = true;
+          filename = "${cleaningDashboardConfig}";
+        };
+        "script cleaning" = "!include ${./scripts/cleaning.yaml}";
 
         # Needed to log in from other apps, e.g. AI assistants using the MCP server.
         # Doesn't make Home Assistant reachable from the internet.
