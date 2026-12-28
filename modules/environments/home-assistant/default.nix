@@ -84,7 +84,13 @@ in
         # Home Assistant rejects proxied requests unless the proxy is trusted, which
         # can't be configured declaratively anymore. Without this header it treats them
         # as direct requests, so all clients show up as 127.0.0.1.
-        extraConfig = "header_up -X-Forwarded-For";
+        #
+        # It also only sees plain HTTP from the proxy and would assume port 80, which
+        # doesn't match external_url. Without a match the OAuth login fails.
+        extraConfig = ''
+          header_up -X-Forwarded-For
+          header_up Host {host}:443
+        '';
       }
     ];
 
