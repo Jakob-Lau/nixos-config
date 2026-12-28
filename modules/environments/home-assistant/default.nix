@@ -34,6 +34,8 @@ in
 
         "shelly"
         "vodafone_station"
+
+        "mcp_server" # lets AI assistants access Home Assistant
       ];
 
       # Integrations that are not part of Home Assistant itself
