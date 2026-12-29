@@ -41,6 +41,12 @@ in
     home-assistant = {
       enable = true;
       dnsEntry = "automation";
+
+      zigbee2mqtt = {
+        enable = true;
+        dnsEntry = "zigbee";
+        secretsFile = config.sops.templates."zigbee2mqtt.yaml".path;
+      };
     };
 
     immich = {

@@ -95,6 +95,20 @@ To create a new hash:
 nix-shell -p mkpasswd --run 'mkpasswd -m bcrypt'
 ```
 
+### Zigbee2MQTT
+
+1. Flash the Zigbee firmware onto the ZBT-2 with the [Open Home Foundation Toolbox](https://toolbox.openhomefoundation.org/home-assistant-connect-zbt-2) (needs Chrome or Edge), then plug it into the server.
+2. In Home Assistant, add the MQTT integration with broker `127.0.0.1`, port `1883` and no login. Don't set up ZHA or the discovered ZBT-2, only one program can use the stick.
+3. To add a device, click "Permit join" in Zigbee2MQTT and put the device into pairing mode. It shows up in Home Assistant automatically.
+
+The key of the Zigbee network and the login of the web UI are stored in the [secrets](#secrets). The key is a list of 16 random numbers from 0 to 255, written as text in quotes:
+```yaml
+zigbee2mqtt:
+  network-key: "[1, 2, 3, ...]"
+  auth-token: my-password
+```
+If the key changes, all devices have to be paired again.
+
 # todos
 - [ ] How to properly define user groups per machine?
 - [ ] How to properly define the ssh keys per machine?

@@ -18,6 +18,8 @@ let
     };
 in
 {
+  imports = [ ./zigbee2mqtt.nix ];
+
   options.my.profiles.home-assistant = with lib; {
     enable = mkEnableOption "Home Assistant";
 
