@@ -8,6 +8,8 @@ let
 
   dataDir = config.services.zigbee2mqtt.dataDir;
   mqttPort = 1883;
+
+  secretsFile = config.sops.templates."zigbee2mqtt.yaml".path;
 in
 {
   options.my.profiles.home-assistant.zigbee2mqtt = with lib; {
@@ -26,13 +28,16 @@ in
       description = "Name to add to DNS entries. If null, no entry is added.";
     };
 
-    secretsFile = mkOption {
-      type = types.strMatching ".*\\.yaml";
-      example = "/run/secrets/rendered/zigbee2mqtt.yaml";
-      description = ''
-        YAML file on the machine containing network_key (list of 16 numbers from 0 to 255)
-        and auth_token (login of the web UI). Must be readable by the user zigbee2mqtt.
-      '';
+    networkKeySecret = mkOption {
+      type = types.str;
+      example = "zigbee2mqtt/network-key";
+      description = "Name of the sops secret with the key of the Zigbee network, a list of 16 numbers from 0 to 255.";
+    };
+
+    authTokenSecret = mkOption {
+      type = types.str;
+      example = "zigbee2mqtt/auth-token";
+      description = "Name of the sops secret with the login token of the web UI.";
     };
   };
 
@@ -58,6 +63,16 @@ in
 
     services.home-assistant.extraComponents = [ "mqtt" ];
 
+    # Zigbee2MQTT reads its secrets from a YAML file
+    sops.templates."zigbee2mqtt.yaml" = {
+      owner = "zigbee2mqtt";
+      restartUnits = [ "zigbee2mqtt.service" ];
+      content = ''
+        network_key: ${config.sops.placeholder.${cfg.networkKeySecret}}
+        auth_token: "${config.sops.placeholder.${cfg.authTokenSecret}}"
+      '';
+    };
+
     services.zigbee2mqtt = {
       enable = true;
 
@@ -75,13 +90,13 @@ in
 
         # Encrypts the Zigbee network. All devices have to be paired again if it changes.
         # Don't use GENERATE here, it would create a new key on each start.
-        advanced.network_key = "!${cfg.secretsFile} network_key";
+        advanced.network_key = "!${secretsFile} network_key";
 
         frontend = {
           enabled = true;
           host = "127.0.0.1";
           port = cfg.port;
-          auth_token = "!${cfg.secretsFile} auth_token";
+          auth_token = "!${secretsFile} auth_token";
         }
         // lib.optionalAttrs (cfg.dnsEntry != null) {
           url = "https://${cfg.dnsEntry}.${domain}";
