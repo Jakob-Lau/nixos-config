@@ -9,6 +9,10 @@ let
   inwxTls = ''
     tls {
       resolvers ${lib.concatStringsSep " " dnsCfg.upstreamServers}
+      # The upstream servers cache missing records for up to an hour, so checking
+      # them can fail. Wait for the INWX nameservers to update instead.
+      propagation_delay 2m
+      propagation_timeout -1
       dns inwx {
         username {$INWX_USERNAME}
         password {$INWX_PASSWORD}
