@@ -41,6 +41,11 @@ in
     home-assistant = {
       enable = true;
       dnsEntry = "automation";
+
+      zigbee2mqtt = {
+        enable = true;
+        dnsEntry = "zigbee";
+      };
     };
 
     immich = {
