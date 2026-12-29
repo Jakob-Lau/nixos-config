@@ -45,6 +45,7 @@ in
       zigbee2mqtt = {
         enable = true;
         dnsEntry = "zigbee";
+        secretsFile = config.sops.templates."zigbee2mqtt.yaml".path;
       };
     };
 

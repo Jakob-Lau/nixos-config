@@ -25,6 +25,15 @@ in
       example = "zigbee";
       description = "Name to add to DNS entries. If null, no entry is added.";
     };
+
+    secretsFile = mkOption {
+      type = types.strMatching ".*\\.yaml";
+      example = "/run/secrets/rendered/zigbee2mqtt.yaml";
+      description = ''
+        YAML file on the machine containing network_key (list of 16 numbers from 0 to 255)
+        and auth_token (login of the web UI). Must be readable by the user zigbee2mqtt.
+      '';
+    };
   };
 
   config = lib.mkIf (haCfg.enable && cfg.enable) {
@@ -64,14 +73,15 @@ in
           rtscts = true;
         };
 
-        # Don't use GENERATE here: it would create a new key on each start,
-        # which disconnects all devices.
-        advanced.network_key = "!secret.yaml network_key";
+        # Encrypts the Zigbee network. All devices have to be paired again if it changes.
+        # Don't use GENERATE here, it would create a new key on each start.
+        advanced.network_key = "!${cfg.secretsFile} network_key";
 
         frontend = {
           enabled = true;
           host = "127.0.0.1";
           port = cfg.port;
+          auth_token = "!${cfg.secretsFile} auth_token";
         }
         // lib.optionalAttrs (cfg.dnsEntry != null) {
           url = "https://${cfg.dnsEntry}.${domain}";
@@ -82,16 +92,6 @@ in
     systemd.services.zigbee2mqtt = {
       wants = [ "mosquitto.service" ];
       after = [ "mosquitto.service" ];
-
-      # Create the encryption key of the Zigbee network on the first start.
-      # All devices have to be paired again if it gets lost.
-      preStart = ''
-        if [ ! -e ${dataDir}/secret.yaml ]; then
-          key=$(od -An -v -tu1 -w1 -N16 /dev/urandom | paste -sd,)
-          echo "network_key: [$key]" > ${dataDir}/secret.yaml.tmp
-          mv ${dataDir}/secret.yaml.tmp ${dataDir}/secret.yaml
-        fi
-      '';
     };
 
     # add dns entry
